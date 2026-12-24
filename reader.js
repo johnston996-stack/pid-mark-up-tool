@@ -50,10 +50,10 @@
       if (off < t * 1.5 && ap > -t * 2 && ap < u * 7.5) C.push({ x: (h.ax + k.ax) / 2, y: (h.ay + k.ay) / 2, r: ap / 2 + h.len, v: !!h.v, gap: ap, h, k });
     }
     // each triangle belongs to one valve: the closest partner wins
-    C.sort((a, b) => a.gap - b.gap); const taken = []; const same = (a, b) => hyp(a.ax - b.ax, a.ay - b.ay) < t && a.dir === b.dir && a.v === b.v;
+    C.sort((a, b) => a.gap - b.gap); const taken = []; const same = (a, b) => Math.abs(a.ax - b.ax) < t && Math.abs(a.ay - b.ay) < t && hyp(a.ax - b.ax, a.ay - b.ay) < t && a.dir === b.dir && a.v === b.v;
     for (const c of C) { if (c.gap > u * .8 && taken.some(q => same(q, c.h) || same(q, c.k))) continue; taken.push(c.h, c.k); V.push(c); }
     const out = []; V.sort((a, b) => (a.gap || 0) - (b.gap || 0));
-    for (const v of V) if (!out.some(o => hyp(o.x - v.x, o.y - v.y) < Math.max(u * .8, v.gap > u * 2 ? Math.min(o.r, v.r) * 0.9 : 0))) out.push(v);
+    for (const v of V) { const far = Math.max(u * .8, v.gap > u * 2 ? v.r * .9 : 0); if (!out.some(o => Math.abs(o.x - v.x) < far && Math.abs(o.y - v.y) < far && hyp(o.x - v.x, o.y - v.y) < Math.max(u * .8, v.gap > u * 2 ? Math.min(o.r, v.r) * 0.9 : 0))) out.push(v); }
     return out;
   }
 
