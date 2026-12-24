@@ -28,10 +28,16 @@
 
     // ---- straight runs: pieces that lie on one line and touch
     const rows = [new Map(), new Map()];
-    for (const s of solid) { if (s[4]) continue; const dx = Math.abs(s[0] - s[2]), dy = Math.abs(s[1] - s[3]), l = hyp(dx, dy); if (l < u * .8) continue; const v = dx < l * .01 ? 1 : dy < l * .01 ? 0 : -1; if (v < 0) continue; const c = v ? (s[0] + s[2]) / 2 : (s[1] + s[3]) / 2, k = Math.round(c / .4), a = v ? Math.min(s[1], s[3]) : Math.min(s[0], s[2]); const m = rows[v]; (m.get(k) ?? m.set(k, []).get(k)).push({ v, c, a, b: a + l, w: s[6] || 0 }); }
-    let runs = []; for (const m of rows) for (const k of [...m.keys()].sort((a, b) => a - b)) { const L = m.get(k).concat((m.get(k + 1) || []).filter(q => Math.abs(q.c - m.get(k)[0].c) < .3 && !q.x)).filter(q => !q.x).sort((p, q) => p.a - q.a); let p = null; for (const q of L) { q.x = 1; if (p && q.a <= p.b + .25) { p.b = Math.max(p.b, q.b); p.w = Math.max(p.w, q.w); } else { p = { v: q.v, c: q.c, a: q.a, b: q.b, w: q.w }; runs.push(p); } } }
+    for (const s of solid) { if (s[4]) continue; const dx = Math.abs(s[0] - s[2]), dy = Math.abs(s[1] - s[3]), l = hyp(dx, dy); if (l < u * .8) continue; const v = dx < l * .01 ? 1 : dy < l * .01 ? 0 : -1; if (v < 0) continue; const c = v ? (s[0] + s[2]) / 2 : (s[1] + s[3]) / 2, k = Math.round(c / .4), a = v ? Math.min(s[1], s[3]) : Math.min(s[0], s[2]); const m = rows[v]; (m.get(k) ?? m.set(k, []).get(k)).push({ v, c, a, b: a + l, w: s[6] || 0, dash: s[8] ? 1 : 0 }); }
+    let runs = []; for (const m of rows) for (const k of [...m.keys()].sort((a, b) => a - b)) { const L = m.get(k).concat((m.get(k + 1) || []).filter(q => Math.abs(q.c - m.get(k)[0].c) < .3 && !q.x)).filter(q => !q.x).sort((p, q) => p.a - q.a); let p = null; for (const q of L) { q.x = 1; if (p && q.a <= p.b + .25) { p.b = Math.max(p.b, q.b); p.w = Math.max(p.w, q.w); p.dash &= q.dash; } else { p = { v: q.v, c: q.c, a: q.a, b: q.b, w: q.w, dash: q.dash }; runs.push(p); } } }
     const shorts = runs.filter(r => r.b - r.a > u * .75 && r.b - r.a <= u * 1.9);
     runs = runs.filter(r => r.b - r.a > u * 1.9 && r.b - r.a < (r.v ? pg.h : pg.w) * .9); runs.forEach((r, i) => { r.i = i; r.l = r.b - r.a; r.J = []; });
+    // equipment stays clear: pipes stop where they meet the shell of a vessel
+    const hulls = shells(seg, runs, pg, u), vessels = hulls.filter(q => !q.bad), inside = (x, y, m = 0) => vessels.some(q => x > q.x0 - m && x < q.x1 + m && y > q.y0 - m && y < q.y1 + m);
+    if (vessels.length) { const cut = r => { let L = [r]; for (const q of vessels) L = L.flatMap(r => { if (q.lid && !!r.v === q.lid.v && Math.sign(q.lid.d) * (r.c - q.lid.z) > -u * .3 && Math.abs(r.c - q.lid.z) < Math.abs(q.lid.d) && r.b - r.a < q.w * 1.8 && r.a < q.lid.a + u && r.b > q.lid.b - u) return []; const [lo, hi, a, b] = r.v ? [q.x0, q.x1, q.y0, q.y1] : [q.y0, q.y1, q.x0, q.x1], m = u * .25; if (r.c < lo - m || r.c > hi + m || r.b < a + m || r.a > b - m) return [r]; const o = []; if (r.a < a - m) o.push({ ...r, b: a }); if (r.b > b + m) o.push({ ...r, a: b }); return o; }); return L; };
+      const min = u * 1.9; const all = runs.flatMap(cut); runs = all.filter(r => r.b - r.a > min); shorts.splice(0, shorts.length, ...shorts.flatMap(cut).concat(all.filter(r => r.b - r.a <= min)).filter(r => r.b - r.a > u * .75)); runs.forEach((r, i) => { r.i = i; r.l = r.b - r.a; r.J = []; }); }
+    // a vessel with level gauges drawn over it: only its own outline is left out
+    for (const q of hulls) if (q.bad) { const wall = r => r.v ? Math.min(Math.abs(r.c - q.x0), Math.abs(r.c - q.x1)) < .8 && r.a > q.y0 - u && r.b < q.y1 + u && q.head[0] === 'y' : Math.min(Math.abs(r.c - q.y0), Math.abs(r.c - q.y1)) < .8 && r.a > q.x0 - u && r.b < q.x1 + u && q.head[0] === 'x'; const ends = r => !!r.v === (q.head[0] === 'x') && Math.abs(r.a - (r.v ? q.y0 : q.x0)) < .8 && Math.abs(r.b - (r.v ? q.y1 : q.x1)) < .8; for (const r of runs) if (wall(r) || ends(r)) r.eq = 1; }
     const P = (r, e) => r.v ? [r.c, e ? r.b : r.a] : [e ? r.b : r.a, r.c];
     // the border and title block: lines that reach the widest frame
     const G = new R.Grid(u * 5); for (const r of runs) for (let k = r.a; k < r.b + u * 5; k += u * 5) { const q = Math.min(k, r.b); G.add(r.v ? r.c : q, r.v ? q : r.c, r); }
@@ -70,9 +76,17 @@
       let c = r, e = 1, n = 0; const seen = [r]; while (n++ < 12) { const k = corner(c, e); if (k.length !== 1) break; c = k[0].r; e = 1 - k[0].e; if (c === r) { if (seen.length > 2) for (const q of seen) q.eq = q.loop = 1; break; } seen.push(c); } }
     for (let n = 0; n < 6; n++) for (const r of runs) if (r.eq && !r.loop) for (const e of [0, 1]) { const k = corner(r, e); if (k.length === 1 && Math.abs(k[0].r.w - r.w) < .05) k[0].r.eq = 1; }
 
+    // a dashed box round a package
+    const beside = r => labels.some(({ t }) => { const up = Math.abs(Math.sin(t.a)) > .7; return !!r.v === up && Math.abs((up ? t.cx : t.cy) - r.c) < u * 2 && (up ? t.cy : t.cx) > r.a && (up ? t.cy : t.cx) < r.b; }), boxed = new Set();
+    for (const r0 of runs) if (r0.dash && !r0.eq && !boxed.has(r0)) { const L = [r0]; boxed.add(r0); for (let i = 0; i < L.length; i++) for (const e of [0, 1]) { const k = corner(L[i], e); if (k.length === 1 && k[0].r.dash && !boxed.has(k[0].r)) { boxed.add(k[0].r); L.push(k[0].r); } } if (L.length > 2 && !L.some(beside)) for (const r of L) r.eq = 1; }
+    // a tank drawn as a plain box, sometimes left open on one side: its name stands inside, and no line number runs along it
+    for (const r of runs) if (!r.eq && r.l > u * 12) { const A = corner(r, 0), B = corner(r, 1); if (A.length !== 1 || B.length !== 1) continue; const [p, q] = [A[0], B[0]]; if (p.r === q.r || p.e !== q.e || !!p.r.v === !!r.v || !!q.r.v === !!r.v || Math.abs(p.r.l - q.r.l) > p.r.l * .1 || p.r.l < u * 12) continue;
+      const box = r.v ? { x0: Math.min(p.r.a, q.r.a), x1: Math.max(p.r.b, q.r.b), y0: r.a, y1: r.b } : { x0: r.a, x1: r.b, y0: Math.min(p.r.a, q.r.a), y1: Math.max(p.r.b, q.r.b) }; if (!pg.text.some(t => /^[A-Z]{3,4}-T-\d{3,5}/.test(t.s) && t.cx > box.x0 && t.cx < box.x1 && t.cy > box.y0 && t.cy < box.y1)) continue;
+      if (labels.some(({ t }) => { const up = Math.abs(Math.sin(t.a)) > .7; if (pg.text.some(q => DWGNO.test(q.s) && Math.abs(q.cx - t.cx) < u * 12 && t.cy > q.cy && t.cy < q.cy + u * 6)) return false; return [r, p.r, q.r].some(o => !!o.v === up && Math.abs((up ? t.cx : t.cy) - o.c) < u * 2 && (up ? t.cy : t.cx) > o.a && (up ? t.cy : t.cx) < o.b); })) continue; r.eq = p.r.eq = q.r.eq = r.loop = p.r.loop = q.r.loop = 1; hulls.push({ ...box, bad: 1, box: 1 }); }
+
     // ---- valves
     const V = R.bodies(solid.filter(s => len(s) < u * 7), u).map((v, i) => ({ ...v, i })); const inTxt = v => pg.text.some(t => t.s.length > 2 && v.x > t.x0 && v.x < t.x1 && v.y > t.y0 && v.y < t.y1);
-    const rd = R.read(pg), valves = V.filter(v => !inTxt(v)); for (const v of rd.V) if (!inTxt(v) && !valves.some(o => hyp(o.x - v.x, o.y - v.y) < u * 1.5)) valves.push({ ...v, r: v.r || u, fly: 1 });
+    const rd = R.read(pg), valves = V.filter(v => !inTxt(v) && !inside(v.x, v.y)); for (const v of rd.V) if (!inTxt(v) && !inside(v.x, v.y) && !valves.some(o => hyp(o.x - v.x, o.y - v.y) < u * 1.5)) valves.push({ ...v, r: v.r || u, fly: 1 });
 
     // ---- arrowheads
     const heads = []; { const dg = new R.Grid(u), S = seg.filter(s => !s[4] && len(s) > u * .8 && len(s) < u * 4 && Math.abs(s[0] - s[2]) > u * .12 && Math.abs(s[1] - s[3]) > u * .12); S.forEach(s => { dg.add(s[0], s[1], [s[0], s[1], s[2], s[3]]); dg.add(s[2], s[3], [s[2], s[3], s[0], s[1]]); });
@@ -99,10 +113,10 @@
 
     // the line across the middle of an instrument balloon is not a pipe
     { const cv = new R.Grid(u); for (const s of seg) if (s[4] || !s[7] && Math.abs(s[0] - s[2]) > u * .3 && Math.abs(s[1] - s[3]) > u * .3) { cv.add(s[0], s[1], [s[0], s[1]]); cv.add(s[2], s[3], [s[2], s[3]]); } const on = (x, y) => cv.near(x, y, u * .3).some(q => hyp(q[0] - x, q[1] - y) < u * .3);
-      for (const r of runs) if (!r.eq && r.l > u * 4 && r.l < u * 16 && on(...P(r, 0)) && on(...P(r, 1))) { const side = d => pg.text.some(t => { const al = r.v ? t.cy : t.cx, off = (r.v ? t.cx : t.cy) - r.c; return al > r.a + r.l * .2 && al < r.b - r.l * .2 && off * d > u * .5 && off * d < u * 2.4 && t.s.length < 9; }); if (side(1) && side(-1)) r.eq = 1; } }
+      for (const r of runs) if (!r.eq && !r.page && r.l > u * 4 && r.l < u * 16 && on(...P(r, 0)) && on(...P(r, 1))) { const side = d => pg.text.some(t => { const al = r.v ? t.cy : t.cx, off = (r.v ? t.cx : t.cy) - r.c; return al > r.a + r.l * .2 && al < r.b - r.l * .2 && off * d > u * .5 && off * d < u * 2.4 && t.s.length < 9; }); if (side(1) && side(-1)) r.eq = 1; } }
 
     // ---- joints
-    const J = []; const join = (list, x, y, k, val) => { const L = [...new Map(list.map(q => [q.r.i + ':' + q.e, q])).values()].filter(q => !q.r.eq); if (new Set(L.map(q => q.r)).size < 2) return; const j = { L, x, y, k, val }; J.push(j); for (const q of L) q.r.J.push(j); };
+    const J = []; const join = (list, x, y, k, val) => { if (inside(x, y, -u * .3)) return; const L = [...new Map(list.map(q => [q.r.i + ':' + q.e, q])).values()].filter(q => !q.r.eq); if (new Set(L.map(q => q.r)).size < 2) return; const j = { L, x, y, k, val }; J.push(j); for (const q of L) q.r.J.push(j); };
     const got = new Set();
     for (const r of runs) if (!r.eq) for (const e of [0, 1]) { // corners and tees
       const [x, y] = P(r, e), L = [{ r, e }]; for (const q of near(x, y, u * .35)) if (q !== r && !q.eq) { const al = q.v ? y : x, end = Math.abs(al - q.a) < u * .4 ? 0 : Math.abs(al - q.b) < u * .4 ? 1 : 2; L.push({ r: q, e: end }); }
@@ -147,7 +161,7 @@
     // (a solid black ball means a globe valve, not a shut one)
     const own = (o, pos) => { let b, bd = Math.max(u * 1.5, (o.v && o.v.r || 0) * .6); for (const v of valves) { const d = hyp(v.x - o.x, v.y - o.y); if (d < bd) { bd = d; b = v; } } if (b && !b.relief) b.print = pos; };
     for (const o of rd.valves) if (o.v && !o.struck) own(o, o.pos); for (const o of rd.nc) own({ x: o.x, y: o.y }, /O/.test(o.raw) ? 'NO' : 'NC');
-    const thinRuns = seg.filter(s => !s[4] && !s[8] && len(s) > u * 5).map(s => Math.abs(s[1] - s[3]) < .1 ? { v: 0, c: s[1], a: Math.min(s[0], s[2]), b: Math.max(s[0], s[2]), l: len(s), s } : Math.abs(s[0] - s[2]) < .1 ? { v: 1, c: s[0], a: Math.min(s[1], s[3]), b: Math.max(s[1], s[3]), l: len(s), s } : null).filter(Boolean);
+    const thinRuns = seg.filter(s => !s[4] && !s[8] && len(s) > u * 5).map(s => Math.abs(s[1] - s[3]) < .25 ? { v: 0, c: s[1], a: Math.min(s[0], s[2]), b: Math.max(s[0], s[2]), l: len(s), s } : Math.abs(s[0] - s[2]) < .25 ? { v: 1, c: s[0], a: Math.min(s[1], s[3]), b: Math.max(s[1], s[3]), l: len(s), s } : null).filter(Boolean);
     const deadEnd = v => { // a pipe on one side only, and no instrument on the other: a drain, vent or spare connection
       const side = d => { const f = (x, y) => { const al = v.v ? y - v.y : x - v.x, off = v.v ? x - v.x : y - v.y; return Math.abs(off) < u * .5 && al * d > 0 && al * d < (v.r || u) + u * 1.6; }; return ends.near(v.x, v.y, (v.r || u) + u * 2).some(q => !!q.r.v === !!v.v && q.r.l > u * 1.9 && f(q.x, q.y)) || thinRuns.some(r => !!r.v === !!v.v && (f(r.v ? r.c : r.a, r.v ? r.a : r.c) || f(r.v ? r.c : r.b, r.v ? r.b : r.c))) || runs.some(r => r.eq && !!r.v !== !!v.v && r.a < (v.v ? v.x : v.y) && r.b > (v.v ? v.x : v.y) && (r.c - (v.v ? v.y : v.x)) * d > 0 && (r.c - (v.v ? v.y : v.x)) * d < u * 9) || cg.near(v.x + (v.v ? 0 : d * u * 6), v.y + (v.v ? d * u * 6 : 0), u * 5).some(c => bubble(c) && Math.abs(v.v ? c.cx - v.x : c.cy - v.y) < u * 1.5); };
       return !J.some(j => j.val && j.val.includes(v)) && side(1) !== side(-1); };
@@ -165,18 +179,21 @@
       // an underlined number has a leader to its pipe
       const n = Math.abs(Math.sin(t.a)) > .7, wide = n ? t.y1 - t.y0 : t.x1 - t.x0, un = pair1(t, thinRuns.filter(r => r.l < wide * 1.45 && r.l > wide * .7)); let r;
       if (un) { let q = [[un.v ? un.c : un.a, un.v ? un.a : un.c], [un.v ? un.c : un.b, un.v ? un.b : un.c]], tip; for (const [x, y] of q) for (const s of lg.near(x, y, u)) if (hyp(s[0] - x, s[1] - y) < u * .3 && Math.abs(s[0] - s[2]) > .2 && Math.abs(s[1] - s[3]) > .2) tip = [s[2], s[3]]; if (!tip) for (const [x, y] of q) for (const s of lg.near(x, y, u)) if (hyp(s[0] - x, s[1] - y) < u * .3 && s[3] !== undefined && (un.v ? Math.abs(s[1] - s[3]) < .2 : Math.abs(s[0] - s[2]) < .2)) tip = [s[2], s[3]];
-        if (tip) { let bd = u * 2; for (const c of near(tip[0], tip[1], u * 2)) { if (c.eq) continue; const dd = Math.max(Math.abs((c.v ? tip[0] : tip[1]) - c.c), c.a - (c.v ? tip[1] : tip[0]), (c.v ? tip[1] : tip[0]) - c.b, 0); if (dd < bd) { bd = dd; r = c; } } } }
+        if (tip) { const self = runs.find(q => !!q.v === !!un.v && Math.abs(q.c - un.c) < .3 && Math.abs(q.a - un.a) < .5 && Math.abs(q.b - un.b) < .5); if (self && !self.J.length && !self.page) self.eq = 1; let bd = u * 2; for (const c of near(tip[0], tip[1], u * 2)) { if (c.eq) continue; const dd = Math.max(Math.abs((c.v ? tip[0] : tip[1]) - c.c), c.a - (c.v ? tip[1] : tip[0]), (c.v ? tip[1] : tip[0]) - c.b, 0); if (dd < bd) { bd = dd; r = c; } } } }
       if (!r) r = pair1(t, runs.filter(r => !r.eq && r.l > u * 3)); if (r) src.push([r, lab]); else lab.lost = 1;
     }
 
     // ---- spread along the pipes; a valve is a likelier place for the contents to change than open pipe
-    const best = new Map(), Q = []; const put = (r, d, lab) => { if (best.has(r) && best.get(r).d <= d) return; best.set(r, { d, lab }); Q.push([d, r, lab]); };
+    const best = new Map(), Q = []; const put = (r, d, lab) => { if (r.eq) return; if (best.has(r) && best.get(r).d <= d) return; best.set(r, { d, lab }); Q.push([d, r, lab]); };
     const by = new Map(); for (const z of seeds) { let b, bd = u * 1.5; for (const r of runs) { if (r.eq) continue; const d = hyp((r.v ? z.x : z.y) - r.c, Math.max(r.a - (r.v ? z.y : z.x), 0, (r.v ? z.y : z.x) - r.b)); if (d < bd) { bd = d; b = r; } } if (b) by.set(b, { code: '', md: z.md, no: '', hand: 1 }); }
     for (const [r, lab] of by) put(r, -1, lab); for (const [r, lab] of src) if (!by.has(r)) put(r, 0, lab);
     const walk = () => { while (Q.length) { let k = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[k][0]) k = i; const [d, r, lab] = Q.splice(k, 1)[0]; if (best.get(r).d < d) continue; for (const j of r.J) { const w = j.k === 'pipe' ? 1 : j.val && j.val.length ? (j.val.some(v => v.relief || v.kind === 'BDV') ? 400 : j.val.some(v => v.pos === 'closed') ? 120 : 40) : 6; for (const q of j.L) if (q.r !== r) put(q.r, d + w + r.l * .02, lab); } } }; walk();
     if (!seeds.some(z => z.none)) for (const d of D) if (d.r && !d.sig && !best.has(d.r)) { // no number leads here: go by the words on the off-page arrow
       const md = (WORDS.find(([w]) => w.test(d.say)) || [])[1]; if (md) { put(d.r, 0, { code: '', md, no: '', say: 1 }); } }
     walk();
+    // a nozzle with no number of its own holds what the nearest numbered nozzle of the same vessel holds
+    for (let n = 0; n < 3; n++) for (const q of hulls) { const N = []; for (const r of runs) if (!r.eq) for (const e of [0, 1]) { const [x, y] = P(r, e), dx = Math.max(q.x0 - x, x - q.x1, 0), dy = Math.max(q.y0 - y, y - q.y1, 0); if (q.box && !dx && !dy && r.l > u * 3 && Math.min(r.v ? y - q.y0 : x - q.x0, r.v ? q.y1 - y : q.x1 - x) < u) { N.push({ r, x, y }); continue; } if (r.v ? dx || dy > u * 7 || (e ? y > q.y0 + 1 : y < q.y1 - 1) : dy || dx > u * 7 || (e ? x > q.x0 + 1 : x < q.x1 - 1)) continue; N.push({ r, x, y }); }
+      for (const a of N) if (!best.has(a.r)) { let b, bd = 1e9; for (const o of N) if (best.has(o.r) && !/flare|vent|open|closed/.test(best.get(o.r).lab.md)) { const d = hyp(o.x - a.x, o.y - a.y); if (d < bd) { bd = d; b = o; } } if (b) put(a.r, 500 + bd, best.get(b.r).lab); } walk(); }
     for (const [r, b] of best) { r.lab = b.lab; r.md = b.lab.md; }
 
     // a valve with nothing printed that lets the process into a drain or vent is taken as shut
@@ -200,7 +217,28 @@
     for (const b of bare) { const r = runs[b.id]; if (r.unknown !== undefined) b.group = r.unknown; }
     const have = new Set(pipes.map(q => q.md)), missing = [...new Set(labels.filter(({ t, m }) => (CODE[m[1]] || (/^[A-Z]{3}$/.test(m[1]) ? '' : 'other')) && !have.has(CODE[m[1]] || 'other') && t.s.replace(LINE, '').length < 9).map(({ m }) => CODE[m[1]] || 'other'))];
     const groups = [...bare.reduce((m, b) => b.group === undefined ? m : m.set(b.group, (m.get(b.group) || []).concat(b)), new Map()).values()].map(g => g.sort((a, b) => b.b - b.a - a.b + a.a)).filter(g => g.reduce((n, q) => n + q.b - q.a, 0) > u * 12);
-    return { missing, groups, u, pipes, bare, links, valves: valves.filter(v => v.print && v.x < pg.w * .8 && v.y < pg.h * .86 || onPipe(v)).map((v, i) => ({ id: i, x: v.x, y: v.y, v: !!v.v, tag: v.tag || '', kind: v.kind || '', print: v.print || '', pos: v.pos, why: v.why })), pages: D, labels: labels.length, used: src.length, dbg: { runs, J, heads, tags } };
+    return { missing, groups, vessels, u, pipes, bare, links, valves: valves.filter(v => v.print && v.x < pg.w * .8 && v.y < pg.h * .86 || onPipe(v)).map((v, i) => ({ id: i, x: v.x, y: v.y, v: !!v.v, tag: v.tag || '', kind: v.kind || '', print: v.print || '', pos: v.pos, why: v.why })), pages: D, labels: labels.length, used: src.length, dbg: { runs, J, heads, tags } };
+  }
+  /* Vessel shells: a rounded head (a chain of curves with two loose ends side by side) and the two straight walls that start at it. */
+  function shells(seg, runs, pg, u) {
+    const round = new Set(seg.filter(s => s[4] && !s[7]).map(s => s[5])), C = seg.filter(s => !s[7] && (s[4] || round.has(s[5]) && hyp(s[0] - s[2], s[1] - s[3]) < u * 6) && hyp(s[0] - s[2], s[1] - s[3]) > .05), key = (x, y) => Math.round(x * 2) + ',' + Math.round(y * 2), at = new Map(), all = (x, y) => { const o = []; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) o.push(...(at.get((Math.round(x * 2) + i) + ',' + (Math.round(y * 2) + j)) || [])); return o; };
+    for (const s of C) for (const k of new Set([key(s[0], s[1]), key(s[2], s[3])])) (at.get(k) ?? at.set(k, []).get(k)).push(s);
+    const seen = new Set(), heads = [], part = []; const head = (A, B, xs, ys) => { let ok = 0; const W = Math.max(...xs) - Math.min(...xs), H = Math.max(...ys) - Math.min(...ys);
+      for (const v of [1, 0]) { const wide = v ? Math.abs(A[0] - B[0]) : Math.abs(A[1] - B[1]), off = v ? Math.abs(A[1] - B[1]) : Math.abs(A[0] - B[0]), deep = v ? H : W, full = v ? W : H; if (wide < u * 5 || off > u * .5 || full > wide * 1.1 || deep < wide * .06 || deep > wide * .75) continue; const z = v ? (A[1] + B[1]) / 2 : (A[0] + B[0]) / 2, lo = v ? Math.min(...ys) : Math.min(...xs), hi = v ? Math.max(...ys) : Math.max(...xs), up = z - lo > hi - z ? 1 : -1; // up: the shell runs towards larger numbers
+        ok = 1; heads.push({ v, z, up, lo, hi, a: v ? Math.min(A[0], B[0]) : Math.min(A[1], B[1]), b: v ? Math.max(A[0], B[0]) : Math.max(A[1], B[1]) }); } return ok; };
+    for (const s0 of C) { if (seen.has(s0)) continue; const S = [s0]; seen.add(s0); for (let i = 0; i < S.length && S.length < 60; i++) for (const [x, y] of [[S[i][0], S[i][1]], [S[i][2], S[i][3]]]) for (const q of all(x, y)) if (!seen.has(q) && Math.min(hyp(q[0] - x, q[1] - y), hyp(q[2] - x, q[3] - y)) < .4) { seen.add(q); S.push(q); }
+      if (S.length > 24) continue; const E = S.flatMap(s => [[s[0], s[1]], [s[2], s[3]]]), loose = E.filter((p, i) => !E.some((q, j) => j !== i && hyp(p[0] - q[0], p[1] - q[1]) < .4)); if (loose.length !== 2) continue;
+      const [A, B] = loose, xs = E.map(p => p[0]), ys = E.map(p => p[1]); if (!head(A, B, xs, ys) && S.length < 8) part.push({ A, B, xs, ys }); }
+    // heads drawn as two corner curves with a short flat piece between them
+    for (let i = 0; i < part.length; i++) for (let j = i + 1; j < part.length; j++) { const p = part[i], q = part[j]; for (const [a, a1] of [[p.A, p.B], [p.B, p.A]]) for (const [b, b1] of [[q.A, q.B], [q.B, q.A]]) { const g = hyp(a[0] - b[0], a[1] - b[1]), w = hyp(a1[0] - b1[0], a1[1] - b1[1]); if (w > u * 8.5 && g < w * .6 && g < w - u && Math.min(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) < .3) head(a1, b1, p.xs.concat(q.xs), p.ys.concat(q.ys)); } }
+    const out = [];
+    for (const h of heads) { const w = h.b - h.a, wall = c => { let z = h.z, n = 0; for (;;) { let far = z; for (const r of runs) if (!!r.v === !!h.v && Math.abs(r.c - c) < .8) { const [s, e] = h.up > 0 ? [r.a, r.b] : [-r.b, -r.a], q = z * h.up; if (s < q + (n ? u * 5 : u * .8) && e > far * h.up + .3 && e > q) far = e * h.up; } if (far === z || n++ > 30) break; z = far; } return Math.abs(z - h.z); };
+      const twin = heads.filter(q => q !== h && q.v === h.v && q.up === -h.up && Math.abs(q.a - h.a) < 1 && Math.abs(q.b - h.b) < 1 && (q.z - h.z) * h.up > -.5).sort((p, q) => Math.abs(p.z - h.z) - Math.abs(q.z - h.z))[0], l1 = wall(h.a), l2 = wall(h.b); let l = Math.min(l1, l2) > w * .3 ? Math.min(Math.max(l1, l2), Math.min(l1, l2) * 1.6) : 0; if (twin && (l > Math.abs(twin.z - h.z) * .5 || Math.abs(twin.z - h.z) < w * 8 && Math.max(l1, l2) > Math.abs(twin.z - h.z) * .3)) l = Math.max(l, Math.abs(twin.z - h.z)); if (!l) continue;
+      const lid = twin ? 0 : u * 3.5, z0 = h.up > 0 ? h.lo : h.z - l, z1 = h.up > 0 ? h.z + l : h.hi, q = h.v ? { x0: h.a, x1: h.b, y0: z0, y1: z1 } : { x0: z0, x1: z1, y0: h.a, y1: h.b };
+      q.lid = lid && { v: !h.v, a: h.a, b: h.b, z: h.up > 0 ? z1 : z0, d: h.up * lid }; q.head = h.up > 0 ? (h.v ? 'y0' : 'x0') : (h.v ? 'y1' : 'x1'); q.w = w;
+      if (pg.text.some(t => t.cx > q.x0 && t.cx < q.x1 && t.cy > q.y0 && t.cy < q.y1 && (/^HCV-?\d/.test(t.s) || LINE.test(t.s)))) { q.bad = 1; }
+      out.push(q); }
+    return out;
   }
   function dist(x, y, s) { const dx = s[2] - s[0], dy = s[3] - s[1], l = dx * dx + dy * dy, k = l ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / l)) : 0; return hyp(x - s[0] - k * dx, y - s[1] - k * dy); }
   root.Flow = { read, MEDIA, CODE };
