@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>P&amp;ID Mark Up Tool</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" type="image/svg+xml" href="valve.svg">
+<link rel="manifest" href="app.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#172022);--ink:light-dark(#22302f,#eef2f3);--soft:light-dark(#566468,#a5b3b7);--line:light-dark(#dfe5e7,#33464a);--fill:light-dark(#f0f4f5,#243236);--desk:light-dark(#dde4e6,#0d1315);--pick:light-dark(#edf2ff,#1c2c52);--blue:light-dark(#285aff,#8fabff);--main:light-dark(#285aff,#3f6cff);--lo:#17d417;--lc:#e0201b;--up:0 2px 10px rgb(0 0 0/.16),0 0 0 1px rgb(0 0 0/.06)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Roboto,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+button,.btn{font:inherit;font-weight:600;color:inherit;background:var(--fill);border:0;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:hover,.btn:hover{background:var(--line)}
+.main{background:var(--main);color:#fff}.main:hover{background:#1c45d1}
+.icon{width:44px;padding:0;background:none}
+.link{background:none;padding:0;min-height:44px;color:var(--blue);font-weight:500}.link:hover{background:none;text-decoration:underline}
+button:disabled{opacity:.35;cursor:default}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+input[type=text]{font:inherit;color:inherit;background:var(--fill);border:1px solid transparent;border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+input[type=text]:focus{border-color:var(--blue);outline:0;background:var(--bg)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+header{position:relative;display:flex;align-items:center;gap:8px;padding:8px 12px 8px 20px;min-height:72px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;font-weight:650}
+.logo{height:44px;width:auto;flex:none;display:block;margin-right:8px}
+#ident{display:flex;gap:4px;align-items:center;flex:0 1 330px;margin-left:6px}
+#ident input{background:none;font-weight:650;padding:0 8px}#ident input:hover{background:var(--fill)}#rev{width:64px}
+#ident span{color:var(--soft);font-size:14px;margin-left:6px}
+.gap{flex:1}
+#start{position:relative;overflow:hidden;background:#05233a;color:#fff;display:flex;align-items:flex-end}
+#start img{position:absolute;left:0;top:0;width:100%;height:auto;min-height:62%;object-fit:cover;object-position:8% 50%;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
+#start::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgb(3 24 40/.93) 70%);pointer-events:none}
+body:not(.busy) #toast{top:88px;bottom:auto}
+.hero{position:relative;z-index:1;width:100%;padding:0 clamp(20px,5vw,72px) clamp(24px,5vh,52px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 32px;align-items:center}
+.hero h2{font-size:clamp(34px,4.6vw,56px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+.hero p{margin:0;font-size:18px;max-width:52ch;color:#e4eef4;grid-column:1}
+.hero .btn{grid-column:2;grid-row:1/3;min-height:64px;padding:0 40px;font-size:19px;border-radius:14px;box-shadow:0 6px 24px rgb(0 0 0/.3)}
+.hero small{grid-column:1/-1;font-size:14px;color:#c3d5df;margin-top:10px}
+#start.over .btn{outline:4px solid #fff;outline-offset:4px}
+#home,#home:hover{background:none;padding:0;min-height:0;flex:none;border-radius:8px}
+picture{flex:none;display:flex}
+#work{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
+#view{position:relative;overflow:hidden;background:var(--desk);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#view.place{cursor:crosshair}
+#layer{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 1px 6px rgb(0 0 0/.2)}
+#layer canvas,#layer svg{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#marks{overflow:visible}#marks rect{mix-blend-mode:multiply}
+.pill{position:absolute;bottom:14px;background:var(--bg);border-radius:12px;box-shadow:var(--up);display:flex;align-items:center}
+.pill button{background:none;border-radius:12px}.pill button:hover{background:var(--fill)}
+#zoom{left:14px}#sheets{left:50%;transform:translateX(-50%);font-size:14px;white-space:nowrap}#addp{right:14px}
+#hint{position:absolute;left:50%;top:14px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);background:#22302f;color:#fff;padding:4px 6px 4px 18px;border-radius:12px;display:flex;gap:10px;align-items:center}#hint button{background:#40575c;color:#fff;min-height:40px}
+#side{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;border-left:1px solid var(--line);min-height:0;background:var(--bg)}
+#top{padding:16px 20px 4px}
+#sum{margin:0;display:flex;align-items:center;gap:8px;font-size:24px;font-weight:680;letter-spacing:-.01em}
+.pos{font-size:13px;font-weight:700;letter-spacing:0;border-radius:6px;padding:3px 7px;line-height:1.3;flex:none;min-width:32px;text-align:center}
+.LO{background:var(--lo);color:#000}.LC{background:var(--lc);color:#fff}
+#info{margin:4px 0 0;font-size:14px;color:var(--soft)}#info button{font-size:14px;min-height:32px;padding:6px 0}
+#note{margin:6px 0 4px;padding:10px 12px;border-radius:10px;background:var(--fill);font-size:14px}
+#scan{margin:10px 0 6px;padding:14px;border-radius:14px;background:var(--pick);display:grid;gap:10px}#scan p{margin:0;font-size:14px}#scan b{display:block;font-size:16px}
+#prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden}#prog i{display:block;height:100%;background:var(--blue);width:0;transition:width .3s}
+#tabs{display:flex;gap:4px;padding:6px 16px 8px}
+#tabs button{flex:1 1 auto;padding:0 10px;background:none;color:var(--soft);font-size:15px}#tabs button[aria-pressed=true]{background:var(--fill);color:var(--ink)}
+#tabs span{font-weight:500;font-variant-numeric:tabular-nums}
+#list{overflow:auto;padding:0 12px 16px;border-top:1px solid var(--line);overscroll-behavior:contain}
+#list h3{font-size:14px;font-weight:600;color:var(--soft);margin:18px 8px 4px}
+.none{color:var(--soft);padding:36px 20px;text-align:center;margin:0}
+.row{border-radius:12px;padding:2px 8px;margin-top:4px}
+.row.sel{background:var(--pick);padding-bottom:10px}.rev{padding-bottom:10px}
+.row+.rev{border-top:0}
+.see,.see:hover{background:none;width:100%;justify-content:flex-start;padding:0;gap:10px;text-align:left;border-radius:8px}
+.see i{margin-left:auto;font-style:normal;font-weight:400;font-size:14px;color:var(--soft)}
+.row:not(.sel):hover{background:var(--fill)}
+.off .tag{color:var(--soft);text-decoration:line-through}
+.row p{margin:0 0 10px;font-size:14px;color:var(--soft)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{flex:1 1 90px;font-size:15px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);padding:0 10px}.acts button:hover{background:var(--fill)}
+.acts button.on{background:light-dark(#374649,#dfe7e9);color:light-dark(#fff,#172022);box-shadow:none}
+.acts label{flex:1 1 100%;font-size:14px;color:var(--soft)}.acts input{background:var(--bg);border-color:var(--line);color:var(--ink);font-weight:600}
+#foot{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
+#blank{grid-column:1/-1;margin:0;font-size:14px;color:var(--soft)}#blank button{min-height:32px;font-size:14px}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:12;background:#22302f;color:#fff;border-radius:14px;box-shadow:0 6px 24px rgb(0 0 0/.35);padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(560px,calc(100vw - 24px))}
+#toast p{margin:0;padding:6px 0}#toast button{background:none;color:#a9c8ff;min-height:44px;padding:0 12px}#toast button:hover{background:#374649}
+#wait{position:fixed;inset:72px 0 0;z-index:8;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:18px;font-size:18px;text-align:center;padding:20px}
+#wait div{width:220px;height:4px;border-radius:2px;background:var(--line);overflow:hidden}#wait div::after{content:"";display:block;width:40%;height:100%;background:var(--ink);animation:go 1.1s ease-in-out infinite alternate}
+@keyframes go{from{transform:translateX(0)}to{transform:translateX(150%)}}
+@media(prefers-reduced-motion:reduce){#wait div::after{animation:none;width:100%}#prog i{transition:none}}
+@media(min-width:1001px){.busy #toast{left:calc(50vw - 200px);max-width:calc(100vw - 440px)}}@media(max-width:1000px){#work{grid-template-columns:minmax(0,1fr) 350px}}
+@media(max-width:760px){#start img{height:66%;object-position:5% 50%}.hero{grid-template-columns:minmax(0,1fr);gap:12px}.hero .btn{grid-column:1;grid-row:auto;min-height:56px}.hero small{margin-top:0}.logo{height:40px;margin-right:6px}.busy .logo{height:34px;margin-right:0}.busy header .icon,.busy #again{width:40px!important}#ident{gap:0}#ident input{padding:0 4px}#zin,#zout{display:none}header{padding:8px 8px 8px 12px;gap:2px}#ident{margin:0;flex:1 1 auto}#ident span{display:none}#ident #rev{width:38px;flex:none}#again b{display:none}#again{width:44px;padding:0;background:none}
+#work{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr)}#side{border:0;border-top:1px solid var(--line)}#top{padding:10px 16px 0}#sum{font-size:20px}#tabs{padding:4px 12px 6px}#foot{padding:8px 12px max(8px,env(safe-area-inset-bottom,0px))}.pill{bottom:8px}#zoom{left:8px}#addp{right:8px}#addp b{display:none}#addp button{width:44px;padding:0}#toast{bottom:76px;width:calc(100vw - 24px);justify-content:space-between}}
+</style></head><body>
+<header>
+<button id="home" aria-label="Home"><img class="logo" src="valve.svg" alt="P&amp;ID Mark Up Tool"></button>
+<h1 id="name">P&amp;ID Mark Up Tool</h1>
+<div id="ident" hidden><input type="text" id="no" aria-label="Drawing number" autocomplete="off" spellcheck="false"><span>Rev</span><input type="text" id="rev" aria-label="Revision" autocomplete="off"></div>
+<span class="gap"></span>
+<button id="again" hidden aria-label="Discard and go home"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><b>Discard</b></button>
+</header>
+<main id="start">
+<img src="home.jpg" width="2444" height="1084" alt="An offshore platform, wind farm, LNG carrier, refinery and solar panels along one coast">
+<div class="hero"><h2>Mark up a drawing</h2>
+<p>Drop a P&amp;ID here. LO and LC valves are marked for you to confirm, then download the drawing and valve list.</p>
+<label class="btn main" for="f1">Choose PDF</label><input type="file" id="f1" accept="application/pdf,.pdf">
+<small>Drawings are read on this device and never stored.</small></div>
+</main>
+<main id="work" hidden>
+<div id="view"><div id="layer"><canvas id="base"></canvas><canvas id="fine"></canvas><svg id="marks"></svg></div>
+<div class="pill" id="zoom"><button class="icon" id="zout" aria-label="Zoom out"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="icon" id="zin" aria-label="Zoom in"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button><button class="icon" id="fit" aria-label="Show whole sheet"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+<div class="pill" id="sheets"><button class="icon" id="pp" aria-label="Previous sheet"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span id="pn"></span><button class="icon" id="np" aria-label="Next sheet"><svg class="i" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+<div class="pill" id="addp"><button id="addb" aria-label="Add a valve"><svg class="i" viewBox="0 0 24 24"><path d="M4 7v10l16-10v10z"/></svg><b>Add valve</b></button></div>
+<div id="hint" hidden><span id="hintt"></span><button id="hintx">Cancel</button></div></div>
+<aside id="side">
+<div id="top"><p id="sum"></p><p id="info"></p><p id="note" hidden></p><input type="file" id="f2" accept="application/pdf,.pdf">
+<div id="scan" hidden><p id="scant"></p><div id="prog" hidden><i></i></div><button class="main" id="scanb">Read with Claude</button><button id="stop" hidden>Stop</button></div></div>
+<div id="tabs" role="group" aria-label="Show"></div>
+<div id="list"></div>
+<div id="foot"><p id="blank" hidden><span id="blankt"></span> <button class="link" id="skip"></button></p><button class="main" id="dpdf">Download marked PDF</button><button id="dxls">Valve list</button></div>
+</aside>
+</main>
+<div id="wait" role="status" hidden><span id="waitt"></span><div></div></div>
+<div id="toast" role="status" hidden><p id="msg"></p><button id="act" hidden></button><button id="msgx" aria-label="Close">Close</button></div>
+<script src="host.js"></script>
+<script src="lib/pdf.min.js"></script>
+<script src="extract.js"></script><script src="reader.js"></script><script src="compare.js"></script><script src="scan.js"></script><script src="export.js"></script><script src="app.js"></script>
+</body></html>
