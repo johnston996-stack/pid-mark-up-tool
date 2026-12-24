@@ -40,20 +40,22 @@
   const isRed = c => c[0] > 180 && c[1] < 90 && c[2] < 90, isGreen = c => c[1] > 180 && c[0] < 110 && c[2] < 110;
 
   async function lines(page, vp, OPS) {
-    const ol = await page.getOperatorList(), F = ol.fnArray, A = ol.argsArray, seg = [], blocks = [], red = []; let m = vp.transform.slice(), st = [], fill = [0, 0, 0], stroke = [0, 0, 0], path = [], rects = [], big = 0;
+    const ol = await page.getOperatorList(), F = ol.fnArray, A = ol.argsArray, seg = [], blocks = [], red = []; let m = vp.transform.slice(), st = [], fill = [0, 0, 0], stroke = [0, 0, 0], path = [], rects = [], big = 0, wide = 1, dash = 0, pid = 0;
     const paint = (f, s) => {
       if (f) for (const r of rects) if (isRed(fill) || isGreen(fill)) blocks.push({ p: isGreen(fill) ? 'LO' : 'LC', ...r });
-      const rd = isRed(s ? stroke : fill); for (const g of path) { (rd ? red : seg).push(g); }
+      const rd = isRed(s ? stroke : fill), wd = wide * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])); pid++; for (const g of path) { g.push(pid, s ? wd : 0, f, dash); (rd ? red : seg).push(g); }
       path = []; rects = [];
     };
     for (let i = 0; i < F.length; i++) {
       const a = A[i];
       switch (F[i]) {
-        case OPS.save: st.push([m, fill, stroke]); break;
-        case OPS.restore: if (st.length) [m, fill, stroke] = st.pop(); break;
+        case OPS.save: st.push([m, fill, stroke, wide, dash]); break;
+        case OPS.restore: if (st.length) [m, fill, stroke, wide, dash] = st.pop(); break;
         case OPS.transform: m = mul(m, a); break;
-        case OPS.paintFormXObjectBegin: st.push([m, fill, stroke]); if (a[0]) m = mul(m, a[0]); break;
-        case OPS.paintFormXObjectEnd: if (st.length) [m, fill, stroke] = st.pop(); break;
+        case OPS.paintFormXObjectBegin: st.push([m, fill, stroke, wide, dash]); if (a[0]) m = mul(m, a[0]); break;
+        case OPS.paintFormXObjectEnd: if (st.length) [m, fill, stroke, wide, dash] = st.pop(); break;
+        case OPS.setLineWidth: wide = a[0]; break;
+        case OPS.setDash: dash = a[0].length ? 1 : 0; break;
         case OPS.setFillRGBColor: fill = colour(a); break;
         case OPS.setStrokeRGBColor: stroke = colour(a); break;
         case OPS.setFillGray: fill = colour([a[0]]); break;

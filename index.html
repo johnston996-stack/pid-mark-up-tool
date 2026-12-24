@@ -37,12 +37,12 @@ header h1{font-size:18px;margin:0;font-weight:650}
 #start img{position:absolute;left:0;top:0;width:100%;height:auto;min-height:62%;object-fit:cover;object-position:8% 50%;-webkit-mask-image:linear-gradient(#000 72%,transparent);mask-image:linear-gradient(#000 72%,transparent)}
 #start::after{content:"";position:absolute;inset:45% 0 0;background:linear-gradient(transparent,rgb(3 24 40/.93) 70%);pointer-events:none}
 body:not(.busy) #toast{top:88px;bottom:auto}
-.hero{position:relative;z-index:1;width:100%;padding:0 clamp(20px,5vw,72px) clamp(24px,5vh,52px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 32px;align-items:center}
+.hero{position:relative;z-index:1;width:100%;padding:0 clamp(20px,5vw,72px) clamp(20px,4vh,44px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px}.hero h2,.hero small{grid-column:1/-1}
+.way{display:grid;align-content:center;grid-template-rows:auto auto;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:center;padding:20px 24px;border-radius:16px;background:rgb(9 40 62/.82);box-shadow:inset 0 0 0 1px rgb(255 255 255/.16)}.way h3{margin:0;font-size:21px;font-weight:650}.way.over{box-shadow:inset 0 0 0 3px #fff}
 .hero h2{font-size:clamp(34px,4.6vw,56px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
-.hero p{margin:0;font-size:18px;max-width:52ch;color:#e4eef4;grid-column:1}
-.hero .btn{grid-column:2;grid-row:1/3;min-height:64px;padding:0 40px;font-size:19px;border-radius:14px;box-shadow:0 6px 24px rgb(0 0 0/.3)}
+.hero p{margin:0;font-size:16px;color:#d9e6ed;grid-column:1}
+.way .btn{grid-column:2;grid-row:1/3;min-height:56px;padding:0 28px;font-size:17px;border-radius:12px}
 .hero small{grid-column:1/-1;font-size:14px;color:#c3d5df;margin-top:10px}
-#start.over .btn{outline:4px solid #fff;outline-offset:4px}
 #home,#home:hover{background:none;padding:0;min-height:0;flex:none;border-radius:8px}
 picture{flex:none;display:flex}
 #work{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:0}
@@ -81,6 +81,11 @@ picture{flex:none;display:flex}
 .acts{display:flex;gap:6px;flex-wrap:wrap}.acts button{flex:1 1 90px;font-size:15px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);padding:0 10px}.acts button:hover{background:var(--fill)}
 .acts button.on{background:light-dark(#374649,#dfe7e9);color:light-dark(#fff,#172022);box-shadow:none}
 .acts label{flex:1 1 100%;font-size:14px;color:var(--soft)}.acts input{background:var(--bg);border-color:var(--line);color:var(--ink);font-weight:600}
+.train #foot{grid-template-columns:1fr}.train #side{grid-template-rows:auto minmax(0,1fr) auto}
+.pickc{background:var(--pick);border-radius:14px;padding:12px 14px;margin:12px 0 4px}#list .pickc h3{margin:0 0 4px;font-size:17px;color:var(--ink);display:flex;gap:8px;align-items:center}.pickc h3 i,.med i,.vpos i{width:22px;height:12px;border-radius:4px;flex:none}.vpos i{width:14px;height:14px;border-radius:3px}.pickc p{margin:0 0 8px;font-size:14px}.pickc label{font-size:14px;color:var(--soft)}
+select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%;margin-top:4px}
+.med{border-radius:12px;padding:2px 8px}.med:hover{background:var(--fill)}.med.sel{background:var(--pick)}.med .see{padding:7px 0;white-space:normal}.med .see i{margin:0}.med span{display:grid}.med small{font-size:13px;font-weight:400;color:var(--soft);line-height:1.35}
+.vpos{padding:0 8px}.vpos p{display:flex;gap:9px;align-items:center;margin:0 0 6px;font-size:15px}.vpos .key{display:block;font-size:13px;color:var(--soft);margin-top:8px}
 #foot{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
 #blank{grid-column:1/-1;margin:0;font-size:14px;color:var(--soft)}#blank button{min-height:32px;font-size:14px}
 #toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:12;background:#22302f;color:#fff;border-radius:14px;box-shadow:0 6px 24px rgb(0 0 0/.35);padding:8px 8px 8px 18px;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(560px,calc(100vw - 24px))}
@@ -90,7 +95,7 @@ picture{flex:none;display:flex}
 @keyframes go{from{transform:translateX(0)}to{transform:translateX(150%)}}
 @media(prefers-reduced-motion:reduce){#wait div::after{animation:none;width:100%}#prog i{transition:none}}
 @media(min-width:1001px){.busy #toast{left:calc(50vw - 200px);max-width:calc(100vw - 440px)}}@media(max-width:1000px){#work{grid-template-columns:minmax(0,1fr) 350px}}
-@media(max-width:760px){#start img{height:66%;object-position:5% 50%}.hero{grid-template-columns:minmax(0,1fr);gap:12px}.hero .btn{grid-column:1;grid-row:auto;min-height:56px}.hero small{margin-top:0}.logo{height:40px;margin-right:6px}.busy .logo{height:34px;margin-right:0}.busy header .icon,.busy #again{width:40px!important}#ident{gap:0}#ident input{padding:0 4px}#zin,#zout{display:none}header{padding:8px 8px 8px 12px;gap:2px}#ident{margin:0;flex:1 1 auto}#ident span{display:none}#ident #rev{width:38px;flex:none}#again b{display:none}#again{width:44px;padding:0;background:none}
+@media(max-width:760px){#start img{height:66%;object-position:5% 50%}.hero{grid-template-columns:minmax(0,1fr);gap:10px}.way{grid-template-columns:minmax(0,1fr);padding:14px 16px}.hero .btn{grid-column:1;grid-row:auto;min-height:50px}.hero p{font-size:15px}.hero small{margin-top:0}.logo{height:40px;margin-right:6px}.busy .logo{height:34px;margin-right:0}.busy header .icon,.busy #again{width:40px!important}#ident{gap:0}#ident input{padding:0 4px}#zin,#zout{display:none}header{padding:8px 8px 8px 12px;gap:2px}#ident{margin:0;flex:1 1 auto}#ident span{display:none}#ident #rev{width:38px;flex:none}#again b{display:none}#again{width:44px;padding:0;background:none}
 #work{grid-template-columns:minmax(0,1fr);grid-template-rows:42% minmax(0,1fr)}#side{border:0;border-top:1px solid var(--line)}#top{padding:10px 16px 0}#sum{font-size:20px}#tabs{padding:4px 12px 6px}#foot{padding:8px 12px max(8px,env(safe-area-inset-bottom,0px))}.pill{bottom:8px}#zoom{left:8px}#addp{right:8px}#addp b{display:none}#addp button{width:44px;padding:0}#toast{bottom:76px;width:calc(100vw - 24px);justify-content:space-between}}
 </style></head><body>
 <header>
@@ -103,8 +108,8 @@ picture{flex:none;display:flex}
 <main id="start">
 <img src="home.jpg" width="2444" height="1084" alt="An offshore platform, wind farm, LNG carrier, refinery and solar panels along one coast">
 <div class="hero"><h2>Mark up a drawing</h2>
-<p>Drop a P&amp;ID here. LO and LC valves are marked for you to confirm, then download the drawing and valve list.</p>
-<label class="btn main" for="f1">Choose PDF</label><input type="file" id="f1" accept="application/pdf,.pdf">
+<div class="way" id="way1"><h3>LO/LC mark up</h3><p>Marks the locked open and locked closed valves for you to confirm. Download the drawing and valve list.</p><label class="btn main" for="f1">Choose PDF</label><input type="file" id="f1" accept="application/pdf,.pdf"></div>
+<div class="way" id="way2"><h3>Training mark up</h3><p>Colours the pipes by what is in them, with flow arrows, normal valve positions and a legend. For people new to P&amp;IDs.</p><label class="btn main" for="f3">Choose PDF</label><input type="file" id="f3" accept="application/pdf,.pdf"></div>
 <small>Drawings are read on this device and never stored.</small></div>
 </main>
 <main id="work" hidden>
@@ -125,5 +130,5 @@ picture{flex:none;display:flex}
 <div id="toast" role="status" hidden><p id="msg"></p><button id="act" hidden></button><button id="msgx" aria-label="Close">Close</button></div>
 <script src="host.js"></script>
 <script src="lib/pdf.min.js"></script>
-<script src="extract.js"></script><script src="reader.js"></script><script src="compare.js"></script><script src="scan.js"></script><script src="export.js"></script><script src="app.js"></script>
+<script src="extract.js"></script><script src="reader.js"></script><script src="compare.js"></script><script src="scan.js"></script><script src="flow.js"></script><script src="export.js"></script><script src="train.js"></script><script src="app.js"></script>
 </body></html>

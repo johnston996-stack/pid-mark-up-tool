@@ -165,5 +165,5 @@
     const where = T.map((t, i) => { const m = tv.get(i), v = m && V[m[0]]; return { tag: t.tag, x: v ? v.x : t.cx, y: v ? v.y : t.cy, tx: t.cx, ty: t.cy, v: v || null }; });
     return { u, look, nc, where, valves: out, V, T, L, notes };
   }
-  root.Reader = { read, bodies, tags, locks, gap, Grid, part, pair, median };
+  root.Reader = { read, clean, bodies, tags, locks, gap, Grid, part, pair, median };
 })(typeof module !== 'undefined' ? module.exports : window);

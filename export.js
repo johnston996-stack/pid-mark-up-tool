@@ -34,5 +34,5 @@
     if (changes) sheet(wb, 'Changes', name + ': changes from the earlier revision', ['Change', 'Valve tag', 'Position', 'Was', 'Sheet', 'Note'], [22, 22, 10, 10, 8, 90], changes, 2);
     return new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   }
-  root.Exporter = { pdf, excel };
+  root.Exporter = { pdf, excel, load };
 })(window);

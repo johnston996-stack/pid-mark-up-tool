@@ -3,7 +3,7 @@
   const DWG = /\b([A-Z]{2,5}-\d{2,3}-\d{4,6}-\d{3,5})\b/;
   /* The drawing number and revision printed in the title block: the largest drawing number near the edge of the sheet. */
   function titleBlock(pg) {
-    let b, bs = 0; for (const t of pg.text) { const m = t.s.match(DWG); if (!m) continue; const only = t.s.replace(DWG, '').trim().length < 3, edge = t.cx > pg.w * .74 || t.cy > pg.h * .8 || t.cx < pg.w * .12; const s = t.h * (only ? 1 : .3) * (edge ? 1.5 : 1); if (s > bs) { bs = s; b = { no: m[1], t }; } }
+    let b, bs = 0; for (const t of pg.text) { const m = t.s.match(DWG); if (!m) continue; const only = t.s.replace(DWG, '').trim().length < 3, edge = t.cx > pg.w * .74 || t.cy > pg.h * .8 || t.cx < pg.w * .12; const s = t.h * (only ? 1 : .3) * (edge ? 1.5 : 1) * (t.cx > pg.w * .74 && t.cy > pg.h * .92 ? 1.5 : 1); if (s > bs) { bs = s; b = { no: m[1], t }; } }
     if (!b) for (const l of pg.text) { // another numbering style: whatever stands beside the words "Drawing no."
       if (!/^(drawing|dwg|document|doc)\.? ?(no|number|nr)\b/i.test(l.s)) continue; let bd = l.h * 12;
       for (const t of pg.text) { if (t === l || t.s.length < 5 || t.s.length > 40 || !/\d{2}/.test(t.s) || !/^[A-Z0-9]+([-_.\/ ][A-Z0-9]+)+$/i.test(t.s) || /^\d+[./]\d+[./]\d+$/.test(t.s)) continue; const d = Math.hypot(Math.max(t.x0 - l.x1, 0, l.x0 - t.x1), Math.max(t.y0 - l.y1, 0, l.y0 - t.y1)); if (d < bd) { bd = d; b = { no: t.s, t }; } }

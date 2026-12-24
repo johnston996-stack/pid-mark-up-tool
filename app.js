@@ -8,35 +8,35 @@
   if (window.claude?.use) { claude.use('downloads').then(x => cap.downloads = x); claude.use('sample').then(x => { cap.sample = x; if (S) scanCard(); }); }
 
   // ---------- opening a drawing ----------
-  async function open(file) {
+  async function open(file, train) {
     const bytes = new Uint8Array(await file.arrayBuffer()), pdf = await pdfjsLib.getDocument({ data: bytes.slice(), verbosity: 0 }).promise, pages = [];
     for (let n = 1; n <= pdf.numPages; n++) {
       hold(pdf.numPages > 1 ? `Reading sheet ${n} of ${pdf.numPages}` : 'Reading the drawing'); await new Promise(r => setTimeout(r, 20));
       const page = await pdf.getPage(n), ext = await Extract.extract(page, pdfjsLib), scan = ext.text.length < 60;
-      const read = scan ? { u: Math.min(ext.w, ext.h) / 240, look: [], nc: [], where: [], valves: [] } : Reader.read(ext);
-      pages.push({ page, w: ext.w, h: ext.h, vp: page.getViewport({ scale: 1 }), blocks: ext.blocks, scan, read, tb: scan ? null : Compare.titleBlock(ext) });
+      const read = scan || train ? { u: Math.min(ext.w, ext.h) / 240, look: [], nc: [], where: [], valves: [] } : Reader.read(ext);
+      pages.push({ ext: train ? ext : null, page, w: ext.w, h: ext.h, vp: page.getViewport({ scale: 1 }), blocks: ext.blocks, scan, read, tb: scan ? null : Compare.titleBlock(ext) });
     }
     return { file, bytes, pdf, pages };
   }
   const failed = e => { console.error(e); say(e.name === 'PasswordException' ? 'This PDF is protected with a password, so it cannot be read.' : 'This file could not be read. Choose a PDF drawing.'); };
-  async function start(file) {
+  async function start(file, train) {
     if (busy) return; busy = true; say(''); hold('Opening the drawing');
     try {
-      const D = await open(file);
+      const D = await open(file, train);
       const tb = (D.pages.find(p => p.tb) || {}).tb, named = Compare.fromName(file.name);
-      S = { ...D, prevD: null, no: tb ? tb.no : named || file.name.replace(/\.pdf$/i, ''), rev: tb ? tb.rev : '', n: 0, sel: null, k: 1, x: 0, y: 0, note: '', undo: [] };
+      S = { ...D, train: !!train, items: [], prevD: null, no: tb ? tb.no : named || file.name.replace(/\.pdf$/i, ''), rev: tb ? tb.rev : '', n: 0, sel: null, k: 1, x: 0, y: 0, note: '', undo: [] };
       if (tb && named && tb.no !== named) S.note = `The title block reads ${tb.no}, but the file is named ${named}. Using ${S.no}. You can change it at the top.`;
-      $('no').value = S.no; $('rev').value = S.rev; screen(true); await compare(); showPage(0, true);
+      $('no').value = S.no; $('rev').value = S.rev; if (train) Train.show(S); screen(true); if (train) list(); else await compare(); showPage(0, true);
     } catch (e) { failed(e); }
     hold(''); busy = false;
   }
   async function earlier(file) {
-    if (busy || !S) return; busy = true; hold('Opening the earlier revision');
+    if (busy || !S || S.train) return; busy = true; hold('Opening the earlier revision');
     try { const P = await open(file); S.prevD = P; if (prevMap()) { await compare(); say('Compared with the earlier revision.'); } else { S.prevD = null; say('The earlier revision is a scan, so it cannot be compared.'); } } catch (e) { failed(e); }
     hold(''); busy = false;
   }
-  function screen(on) { $('start').hidden = on; $('name').hidden = on; $('work').hidden = !on; $('again').hidden = !on; $('ident').hidden = !on; document.body.classList.toggle('busy', on); }
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (S) { unplace(); pick(null); } } if ((e.ctrlKey || e.metaKey) && e.key === 'z' && S && !/INPUT/.test(e.target.tagName)) { e.preventDefault(); back(); } });
+  function screen(on) { $('start').hidden = on; $('name').hidden = on; $('work').hidden = !on; $('again').hidden = !on; $('ident').hidden = !on; document.body.classList.toggle('busy', on); const t = !!(on && S && S.train); document.body.classList.toggle('train', t); $('addp').hidden = $('dxls').hidden = $('tabs').hidden = t; if (on && !t) $('dpdf').textContent = 'Download marked PDF'; }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (S) { unplace(); pick(null); } } if ((e.ctrlKey || e.metaKey) && e.key === 'z' && S && !S.train && !/INPUT/.test(e.target.tagName)) { e.preventDefault(); back(); } });
   const prevMap = () => { const P = S.prevD; if (!P || P.pages.every(p => p.scan)) return null; const m = new Map(); for (const p of P.pages) for (const v of p.read.valves) if (v.t) m.set(v.t.tag, v.pos); return m; };
 
   async function compare() {
@@ -60,6 +60,7 @@
   const order = (a, b) => a.page - b.page || (a.tag < b.tag ? -1 : 1);
   const counts = () => { const on = S.items.filter(i => i.on); return { on, lo: on.filter(i => i.pos === 'LO').length, lc: on.filter(i => i.pos === 'LC').length, ask: S.items.filter(i => i.on === null).length }; };
   function list() {
+    if (S.train) return Train.list();
     const c = counts(), T = { review: todo(), changes: S.items.filter(i => !open1(i) && changed(i)), all: S.items.filter(i => i.on) }, off = S.items.filter(i => i.on === false && !open1(i)), unread = S.pages.some(p => p.scan && !p.done);
     $('sum').innerHTML = `${c.on.length} ${c.on.length === 1 ? 'valve' : 'valves'} <span class="pos LO">${c.lo} LO</span><span class="pos LC">${c.lc} LC</span>`;
     $('info').innerHTML = S.base ? 'Compared with the earlier revision.' : '<button class="link" id="addprev">Compare with an earlier revision</button>'; if ($('addprev')) $('addprev').onclick = () => $('f2').click();
@@ -100,6 +101,7 @@
   }
   function refresh() { const y = $('list').scrollTop; list(); $('list').scrollTop = y; marks(); }
   function pick(i, zoomTo) {
+    if (S.train) { S.pick = S.only = null; Train.list(); return Train.marks(); }
     S.sel = i; if (i && zoomTo && i.marks.length) { const m = i.marks[0], r = $('view').getBoundingClientRect(); if (m.page !== S.n) showPage(m.page); S.k = Math.min(r.width, r.height * 1.3) / (i.u * 62); S.x = r.width / 2 - m.x * S.k; S.y = r.height / 2 - m.y * S.k; moved(); }
     if (i && !$('r' + i.id) || i && !zoomTo) { if (!(S.tab === 'review' && open1(i)) && !(S.tab === 'changes' && changed(i))) S.tab = 'all'; } refresh(); if (i) $('r' + i.id)?.scrollIntoView({ block: 'nearest' });
   }
@@ -128,7 +130,7 @@
     const k = Math.min(2.5, Math.sqrt(6e6 / (p.w * p.h))), c = document.createElement('canvas'); c.width = p.w * k; c.height = p.h * k; await p.page.render({ canvasContext: c.getContext('2d'), viewport: p.page.getViewport({ scale: k }) }).promise.catch(() => { });
     if (S && S.pages[S.n] === p) { const b = $('base'); b.width = c.width; b.height = c.height; b.getContext('2d').drawImage(c, 0, 0); } c.width = 0; moved();
   }
-  $('pp').onclick = () => { S.sel = null; showPage(S.n - 1, true); list(); }; $('np').onclick = () => { S.sel = null; showPage(S.n + 1, true); list(); };
+  $('pp').onclick = () => { S.sel = S.pick = S.only = null; showPage(S.n - 1, true); list(); }; $('np').onclick = () => { S.sel = S.pick = S.only = null; showPage(S.n + 1, true); list(); };
   function whole() { const r = $('view').getBoundingClientRect(), p = S.pages[S.n]; S.k = Math.min(r.width / p.w, r.height / p.h); S.x = (r.width - p.w * S.k) / 2; S.y = (r.height - p.h * S.k) / 2; moved(); } $('fit').onclick = whole;
   function moved() { if (!S) return; const L = $('layer'); L.style.transform = `translate(${S.x}px,${S.y}px) scale(${S.k})`; clearTimeout(fineT); fineT = setTimeout(fine, 180); }
   async function fine() { // redraw just the part on show, sharp
@@ -140,27 +142,27 @@
   const size = i => i.u * 2.75;
   function tagSpot(i, m) { const s = size(i); const w = i.tag.length * i.u * .78; return { lx: /-S\d$/.test(i.tag) ? m.x + s * .4 - w : m.x - s / 2, ly: m.y - s * .68, fs: i.u * 1.25 }; }
   function marks() {
-    if (!S) return; $('marks').innerHTML = S.items.map(i => i.marks.map((m, n) => { if (m.page !== S.n) return ''; const s = size(i), a = `x="${m.x - s / 2}" y="${m.y - s / 2}" width="${s}" height="${s}"`, on = i.on, t = tagSpot(i, m); if (on === false && S.sel !== i) return ''; return (on ? `<rect ${a} fill="${i.pos === 'LO' ? '#0f0' : '#f00'}"/>` : `<rect ${a} fill="none" stroke="${on === null ? '#e07000' : '#777'}" stroke-width="${s * .12}" stroke-dasharray="${s * .3} ${s * .15}"/>`) + (S.sel === i ? `<circle cx="${m.x}" cy="${m.y}" r="${s * 1.25}" fill="none" stroke="#2a6fdb" stroke-width="${s * .14}"/>` : '') + (on && n === 0 && (i.hyd || i.label) ? `<text x="${t.lx}" y="${t.ly}" font-size="${t.fs}" font-weight="700" font-family="Arial" fill="${i.pos === 'LO' ? '#008000' : '#c00'}">${esc(i.tag)}</text>` : ''); }).join('')).join('');
+    if (!S) return; if (S.train) return Train.marks(); $('marks').innerHTML = S.items.map(i => i.marks.map((m, n) => { if (m.page !== S.n) return ''; const s = size(i), a = `x="${m.x - s / 2}" y="${m.y - s / 2}" width="${s}" height="${s}"`, on = i.on, t = tagSpot(i, m); if (on === false && S.sel !== i) return ''; return (on ? `<rect ${a} fill="${i.pos === 'LO' ? '#0f0' : '#f00'}"/>` : `<rect ${a} fill="none" stroke="${on === null ? '#e07000' : '#777'}" stroke-width="${s * .12}" stroke-dasharray="${s * .3} ${s * .15}"/>`) + (S.sel === i ? `<circle cx="${m.x}" cy="${m.y}" r="${s * 1.25}" fill="none" stroke="#2a6fdb" stroke-width="${s * .14}"/>` : '') + (on && n === 0 && (i.hyd || i.label) ? `<text x="${t.lx}" y="${t.ly}" font-size="${t.fs}" font-weight="700" font-family="Arial" fill="${i.pos === 'LO' ? '#008000' : '#c00'}">${esc(i.tag)}</text>` : ''); }).join('')).join('');
   }
   const pts = new Map(); let g0 = null; const V = $('view');
   const spot = e => { const r = V.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }, near = q => { let b, bd = 22 / S.k; for (const i of S.items) if (i.on !== false || i === S.sel) for (const m of i.marks) if (m.page === S.n) { const d = Math.max(0, Math.hypot(m.x - (q.x - S.x) / S.k, m.y - (q.y - S.y) / S.k) - size(i) / 2); if (d < bd) { bd = d; b = { i, m }; } } return b; };
   const zoom = (f, c) => { const k = Math.min(40, Math.max(.1, S.k * f)); S.x = c.x - (c.x - S.x) * k / S.k; S.y = c.y - (c.y - S.y) * k / S.k; S.k = k; moved(); }, mid = () => { const r = V.getBoundingClientRect(); return { x: r.width / 2, y: r.height / 2 }; };
   $('zin').onclick = () => zoom(1.5, mid()); $('zout').onclick = () => zoom(1 / 1.5, mid());
   V.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(-e.deltaY * (e.ctrlKey ? .01 : .0015)), spot(e)); }, { passive: false });
-  V.onpointerdown = e => { if (e.target.closest('#hint,.pill')) return; try { V.setPointerCapture(e.pointerId); } catch (x) { } const q = spot(e); pts.set(e.pointerId, q); const h = !place && pts.size === 1 && near(q); g0 = { q, far: 0, drag: h && h.i === S.sel ? h : null, multi: pts.size > 1 || (g0 && pts.size > 1) }; };
+  V.onpointerdown = e => { if (e.target.closest('#hint,.pill')) return; try { V.setPointerCapture(e.pointerId); } catch (x) { } const q = spot(e); pts.set(e.pointerId, q); const h = !place && pts.size === 1 && near(q); g0 = { q, far: 0, drag: h && h.i === S.sel ? h : null, leg: S.train && pts.size === 1 && Train.onLegend((q.x - S.x) / S.k, (q.y - S.y) / S.k), multi: pts.size > 1 || (g0 && pts.size > 1) }; };
   V.onpointermove = e => {
     const o = pts.get(e.pointerId); if (!o || !g0) return; const q = spot(e);
     if (pts.size === 2) { const [r] = [...pts].filter(p => p[0] !== e.pointerId).map(p => p[1]); const a = Math.hypot(o.x - r.x, o.y - r.y) || 1, b = Math.hypot(q.x - r.x, q.y - r.y), m0 = { x: (o.x + r.x) / 2, y: (o.y + r.y) / 2 }, m1 = { x: (q.x + r.x) / 2, y: (q.y + r.y) / 2 }; S.x += m1.x - m0.x; S.y += m1.y - m0.y; zoom(b / a, m1); g0.multi = true; }
-    else { g0.far = Math.max(g0.far, Math.hypot(q.x - g0.q.x, q.y - g0.q.y)); if (g0.far > 6) { if (g0.drag) { if (!g0.kept) { keep(g0.drag.i); g0.kept = 1; } g0.drag.m.x += (q.x - o.x) / S.k; g0.drag.m.y += (q.y - o.y) / S.k; S.dirty = true; marks(); } else { S.x += q.x - o.x; S.y += q.y - o.y; moved(); } } }
+    else { g0.far = Math.max(g0.far, Math.hypot(q.x - g0.q.x, q.y - g0.q.y)); if (g0.far > 6) { if (g0.leg) { g0.leg.x += (q.x - o.x) / S.k; g0.leg.y += (q.y - o.y) / S.k; g0.leg.own = 1; S.dirty = true; Train.marks(); } else if (g0.drag) { if (!g0.kept) { keep(g0.drag.i); g0.kept = 1; } g0.drag.m.x += (q.x - o.x) / S.k; g0.drag.m.y += (q.y - o.y) / S.k; S.dirty = true; marks(); } else { S.x += q.x - o.x; S.y += q.y - o.y; moved(); } } }
     pts.set(e.pointerId, q);
   };
-  V.onpointerup = V.onpointercancel = e => { const q = pts.get(e.pointerId); pts.delete(e.pointerId); if (!q || !g0 || pts.size || e.type === 'pointercancel') return; if (g0.far <= 6 && !g0.multi) { if (place) dropAt((q.x - S.x) / S.k, (q.y - S.y) / S.k); else { const h = near(q); pick(h ? h.i : null); } } g0 = null; };
+  V.onpointerup = V.onpointercancel = e => { const q = pts.get(e.pointerId); pts.delete(e.pointerId); if (!q || !g0 || pts.size || e.type === 'pointercancel') return; if (g0.far <= 6 && !g0.multi) { if (S.train) { if (!g0.leg) Train.tap((q.x - S.x) / S.k, (q.y - S.y) / S.k, 12 / S.k); } else if (place) dropAt((q.x - S.x) / S.k, (q.y - S.y) / S.k); else { const h = near(q); pick(h ? h.i : null); } } g0 = null; };
   let seen = 0; const ro = new ResizeObserver(() => { const w = V.clientWidth; if (S && w && Math.abs(w - seen) > 40) { seen = w; whole(); } }); ro.observe(V);
 
   // ---------- scans ----------
   let ctl = null;
   function scanCard() {
-    const L = S.pages.filter(p => p.scan && !p.done); $('scan').hidden = !L.length; if (!L.length) return; $('stop').hidden = $('prog').hidden = true; $('scanb').hidden = !cap.sample;
+    const L = S.train ? [] : S.pages.filter(p => p.scan && !p.done); $('scan').hidden = !L.length; if (!L.length) return; $('stop').hidden = $('prog').hidden = true; $('scanb').hidden = !cap.sample;
     $('scant').innerHTML = `<b>${L.length === S.pages.length ? 'This drawing is a scan' : L.length + ' of these sheets are scans'}</b>${cap.sample ? `Claude can read it by eye, a few minutes a sheet, on your own Claude allowance. Only the picture is sent to Claude. Check every valve it finds.` : 'This version cannot read scans. You can add valves by hand.'}`;
   }
   $('scanb').onclick = async () => {
@@ -181,11 +183,11 @@
   const file = () => S.no.replace(/[^\w .-]/g, '_') || 'drawing';
   async function give(filename, make) {
     if (!cap.downloads) return say('Downloads are not available here.'); if (busy) return; busy = true; say('Preparing your file…', { ms: 60000 });
-    try { const data = await make(); say(''); await cap.downloads.save({ filename, data }); const a = counts().ask; if (a) say(`${a} ${a === 1 ? 'valve is' : 'valves are'} not decided yet, so ${a === 1 ? 'it is' : 'they are'} not marked.`, { act: 'Review', go: () => { S.tab = 'review'; list(); } }); }
+    try { const data = await make(); say(''); await cap.downloads.save({ filename, data }); const a = S && !S.train ? counts().ask : 0; if (a) say(`${a} ${a === 1 ? 'valve is' : 'valves are'} not decided yet, so ${a === 1 ? 'it is' : 'they are'} not marked.`, { act: 'Review', go: () => { S.tab = 'review'; list(); } }); }
     catch (e) { console.error(e); say(e.code === 'declined' ? '' : 'The file could not be made. ' + (/encrypt/i.test(e.message) ? 'This PDF is locked against changes.' : e.message || '')); } busy = false;
   }
   function pdfMarks() { return S.pages.map((p, n) => ({ vp: p.vp, marks: S.items.filter(i => i.on).flatMap(i => i.marks.map((m, k) => ({ m, i, k })).filter(q => q.m.page === n).map(({ m, i, k }) => ({ x: m.x, y: m.y, s: size(i), pos: i.pos, label: k === 0 && (i.hyd || i.label) ? i.tag : '', ...tagSpot(i, m), done: (p.blocks || []).some(b => b.p === i.pos && m.x > b.x0 - 2 && m.x < b.x1 + 2 && m.y > b.y0 - 2 && m.y < b.y1 + 2) }))) })); }
-  $('dpdf').onclick = () => give(file() + '.pdf', () => Exporter.pdf(S.bytes, pdfMarks(), S.skip !== false ? S.empty : []));
+  $('dpdf').onclick = () => S.train ? give(file() + ' training.pdf', Train.pdf) : give(file() + '.pdf', () => Exporter.pdf(S.bytes, pdfMarks(), S.skip !== false ? S.empty : []));
   function change(i) { if (i.on === null) return 'To decide'; if (!i.on) return i.was ? 'Removed' : ''; if (!i.was) return 'New valve'; if (i.was !== i.pos) return 'Position changed'; return i.tag !== i.tag0 ? 'Renumbered from ' + i.tag0 : ''; }
   $('dxls').onclick = () => give(`${file()} valve list.xlsx`, () => {
     const sorts = ['New valve', 'Position changed', 'Renumbered', 'Removed', 'To decide'], key = c => sorts.findIndex(o => c.startsWith(o)), by = (a, b) => a.tag < b.tag ? -1 : 1, note = i => i.kind === 'hand' ? 'Added by hand' : /^NO TAG/.test(i.tag) ? 'No number printed on the drawing' : '';
@@ -195,10 +197,11 @@
   $('no').onchange = () => { S.no = $('no').value.trim().toUpperCase(); S.note = ''; list(); }; $('rev').onchange = () => S.rev = $('rev').value.trim();
 
   // ---------- choosing files ----------
-  for (const [id, go] of [['f1', start], ['f2', earlier]]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) go(f); };
-  addEventListener('dragover', e => { e.preventDefault(); $('start').classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('start').classList.remove('over'); });
-  addEventListener('drop', e => { e.preventDefault(); $('start').classList.remove('over'); const f = e.dataTransfer.files[0]; if (!f) return; if (!S) start(f); else say('Use this file as the earlier revision?', { act: 'Compare', go: () => earlier(f) }); });
+  for (const [id, go] of [['f1', start], ['f3', f => start(f, true)], ['f2', earlier]]) $(id).onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) go(f); };
+  addEventListener('dragover', e => { e.preventDefault(); $('start').classList.add('over'); for (const c of document.querySelectorAll('.way')) c.classList.toggle('over', c === e.target.closest?.('.way')); }); addEventListener('dragleave', e => { if (!e.relatedTarget) $('start').classList.remove('over'); });
+  addEventListener('drop', e => { e.preventDefault(); $('start').classList.remove('over'); const f = e.dataTransfer.files[0]; if (!f) return; if (!S) start(f, !!e.target.closest?.('#way2')); else if (S.train) say('Discard this drawing first, then open the next one.'); else say('Use this file as the earlier revision?', { act: 'Compare', go: () => earlier(f) }); });
   // Discard is one press, with Undo in case it was the wrong one.
-  const leave = () => { if (!S || busy) return; ctl?.abort(); const was = S; S = null; screen(false); hold(''); say(was.dirty ? 'Changes discarded.' : 'Drawing closed.', { act: 'Undo', ms: 12000, go: () => { if (S || busy) return; S = was; $('no').value = S.no; $('rev').value = S.rev; screen(true); list(); scanCard(); showPage(S.n, true); } }); };
+  const leave = () => { if (!S || busy) return; ctl?.abort(); const was = S; S = null; screen(false); hold(''); say(was.dirty ? 'Changes discarded.' : 'Drawing closed.', { act: 'Undo', ms: 12000, go: () => { if (S || busy) return; S = was; if (S.train) Train.show(S); $('no').value = S.no; $('rev').value = S.rev; screen(true); list(); scanCard(); showPage(S.n, true); } }); };
   $('again').onclick = $('home').onclick = leave;
+  Train.init({ $, esc, live: () => !!(S && S.train) });
 }
